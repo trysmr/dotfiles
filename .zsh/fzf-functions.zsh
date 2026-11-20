@@ -5,6 +5,7 @@
 # =============================================================================
 
 # Git ブランチ切替（プレビュー付き）
+# 別名: gb
 fzf-git-branches() {
   # Git リポジトリ内かチェック
   if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -25,6 +26,7 @@ fzf-git-branches() {
 alias gb='fzf-git-branches'
 
 # Git コミット検索
+# 別名: gco
 fzf-git-commits() {
   # Git リポジトリ内かチェック
   if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -50,6 +52,7 @@ fzf-git-commits() {
 alias gco='fzf-git-commits'
 
 # Git 変更ファイルの差分表示
+# 別名: gd
 fzf-git-diff() {
   # Git リポジトリ内かチェック
   if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -72,6 +75,7 @@ fzf-git-diff() {
 alias gd='fzf-git-diff'
 
 # Git インタラクティブステージング
+# 別名: ga
 fzf-git-add() {
   # Git リポジトリ内かチェック
   if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -102,6 +106,7 @@ alias ga='fzf-git-add'
 
 if command -v ghq &> /dev/null; then
   # ghq リポジトリ検索・移動
+  # 別名: repos
   fzf-ghq() {
     local repo
     repo=$(ghq list | fzf --height=60% \
@@ -116,6 +121,7 @@ if command -v ghq &> /dev/null; then
   alias repos='fzf-ghq'
 
   # ghq リポジトリを VSCode で開く
+  # 別名: reposc
   fzf-ghq-code() {
     if ! command -v code &> /dev/null; then
       echo "⚠️  VSCode (code コマンド) が見つかりません"
@@ -140,6 +146,7 @@ fi
 # =============================================================================
 
 # kobitoのブランチを選んでworktreeをVSCodeで開く
+# 別名: kobitoc
 fzf-kobito-code() {
   local cmd
   for cmd in kobito jq code; do
@@ -198,6 +205,7 @@ fi
 # =============================================================================
 
 # tmux セッションを選択して削除
+# 別名: tks
 fzf-tmux-kill-session() {
   local sessions
   sessions=$(tmux list-sessions -F "#{session_name}: #{session_windows} windows (created #{session_created_string})" 2>/dev/null)
@@ -222,3 +230,62 @@ fzf-tmux-kill-session() {
   fi
 }
 alias tks='fzf-tmux-kill-session'
+
+# =============================================================================
+# ランチャー
+# =============================================================================
+
+# 一覧はこのファイルから作るので、読み込んだときの場所を覚えておく
+typeset -g __fzf_functions_file=${${(%):-%x}:A}
+
+# カスタム関数を選んで実行
+# 別名: ff
+fzf-launcher() {
+  # 一覧には関数名ではなく別名を出すので、関数名から別名がわかる表を作る
+  local -A alias_of
+  local name value
+  for name value in "${(@kv)aliases}"; do
+    alias_of[$value]=$name
+  done
+
+  # 「# 説明」の行の直後にある関数定義を拾う。一覧を手で書かないので、関数を足しても直さずに済む
+  # 「# 別名:」の行はファイルを読む人のためのもので、一覧の別名は$aliasesで決めるので読み飛ばす
+  # ghqやzoxideがないときは定義されない関数もあるので、今のシェルにあるものだけを出す
+  local line comment
+  local -a entries
+  while IFS= read -r line; do
+    if [[ $line =~ '^ *# 別名: ' ]]; then
+      continue
+    elif [[ $line =~ '^ *# (.+)$' ]]; then
+      comment=$match[1]
+    elif [[ $line =~ '^ *([A-Za-z][A-Za-z0-9_-]*)\(\) *\{' ]]; then
+      name=$match[1]
+      if [[ -n $comment && $name != fzf-launcher ]] && (( $+functions[$name] )); then
+        entries+=("${alias_of[$name]:-$name}"$'\t'"$comment"$'\t'"$name")
+      fi
+      comment=
+    else
+      comment=
+    fi
+  done < "$__fzf_functions_file"
+
+  local entry width=0
+  for entry in $entries; do
+    (( ${#entry%%$'\t'*} > width )) && width=${#entry%%$'\t'*}
+  done
+
+  # 表示は「別名  説明」にそろえ、実行する関数名はタブの後ろに隠しておく
+  local selected
+  selected=$(for entry in $entries; do
+      printf '%-*s  %s\t%s\n' $width "${entry%%$'\t'*}" "${${entry#*$'\t'}%$'\t'*}" "${entry##*$'\t'}"
+    done |
+    fzf --height=60% \
+        --delimiter='\t' \
+        --with-nth=1 \
+        --header='🚀 関数を選択して実行') || return
+
+  # 次から直接打てるよう、別名を履歴に残す
+  print -s -- "${selected%% *}"
+  "${selected##*$'\t'}"
+}
+alias ff='fzf-launcher'
