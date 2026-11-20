@@ -136,6 +136,38 @@ if command -v ghq &> /dev/null; then
 fi
 
 # =============================================================================
+# kobito連携関数
+# =============================================================================
+
+# kobitoのブランチを選んでworktreeをVSCodeで開く
+fzf-kobito-code() {
+  local cmd
+  for cmd in kobito jq code; do
+    if ! command -v "$cmd" &> /dev/null; then
+      echo "⚠️  ${cmd}コマンドが見つかりません"
+      return 1
+    fi
+  done
+
+  # 1行を「ブランチ<TAB>リポジトリ」にする。gitはブランチ名にタブを許さないので最初のタブで分けられる
+  local line
+  line=$(kobito list --json |
+    jq -r '.repositories[] | select(.status) | .repository as $r | .status.branches[] | "\(.branch)\t\($r)"' |
+    fzf --height=60% \
+        --delimiter='\t' \
+        --header='🧚 ブランチを選択してVSCodeで開く') || return
+
+  # 一覧のworktreeの値は使わず、kobito pathで記録と突き合わせた場所を開く
+  local branch=${line%%$'\t'*}
+  local repo=${line#*$'\t'}
+  # cdだとchpwdのlsの出力がパスに混ざるので、フックを動かさないbuiltin cd -qを使う
+  local dir
+  dir=$(builtin cd -q -- "$repo" && kobito path "$branch") || return
+  code "$dir"
+}
+alias kobitoc='fzf-kobito-code'
+
+# =============================================================================
 # zoxide 連携（zoxide がインストールされている場合のみ定義）
 # =============================================================================
 
