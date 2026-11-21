@@ -156,20 +156,19 @@ fzf-kobito-code() {
     fi
   done
 
-  # 1行を「ブランチ<TAB>リポジトリ」にする。gitはブランチ名にタブを許さないので最初のタブで分けられる
+  # 1行を「ブランチ<TAB>リポジトリの名前」にする。gitはブランチ名にタブを許さないので最初のタブで分けられる
   local line
   line=$(kobito list --json |
-    jq -r '.repositories[] | select(.status) | .repository as $r | .status.branches[] | "\(.branch)\t\($r)"' |
+    jq -r '.repositories[] | select(.status) | .name as $n | .status.branches[] | "\(.branch)\t\($n)"' |
     fzf --height=60% \
         --delimiter='\t' \
         --header='🧚 ブランチを選択してVSCodeで開く') || return
 
   # 一覧のworktreeの値は使わず、kobito pathで記録と突き合わせた場所を開く
   local branch=${line%%$'\t'*}
-  local repo=${line#*$'\t'}
-  # cdだとchpwdのlsの出力がパスに混ざるので、フックを動かさないbuiltin cd -qを使う
+  local name=${line#*$'\t'}
   local dir
-  dir=$(builtin cd -q -- "$repo" && kobito path "$branch") || return
+  dir=$(kobito path --repo "$name" "$branch") || return
   code "$dir"
 }
 alias kobitoc='fzf-kobito-code'
