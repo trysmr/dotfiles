@@ -29,6 +29,7 @@ export EDITOR=vi
 # 補完機能を有効に
 # .zcompdumpが24時間以上前のものなら再生成、そうでなければキャッシュを使用
 # (#qN.mh+24) = 24時間以上前に変更されたファイルにマッチ
+fpath=($HOME/.zsh $fpath)
 autoload -Uz compinit
 if [[ -n ~/.zcompdump(#qN.mh+24) ]]; then
     compinit -d ~/.zcompdump           # 古いので再生成
@@ -69,7 +70,6 @@ fi
 # curl -o ~/.zsh/git-completion.bash https://raw.githubusercontent.com/git/git/master/contrib/completion/git-completion.bash
 # curl -o ~/.zsh/_git https://raw.githubusercontent.com/git/git/master/contrib/completion/git-completion.zsh
 zstyle ':completion:*:*:git:*' script $HOME/.zsh/git-completion.bash
-fpath=($HOME/.zsh $fpath)
 
 # -----
 # starship（プロンプト）

@@ -1,0 +1,236 @@
+#compdef kobito
+
+__kobito_complete() {
+    local -ar non_empty_completions=("${@:#(|:*)}")
+    local -ar empty_completions=("${(M)@:#(|:*)}")
+    _describe -V '' non_empty_completions -- empty_completions -P $'\'\''
+}
+
+__kobito_custom_complete() {
+    local -a completions
+    completions=("${(@f)"$("${command_name}" "${@}" "${command_line[@]}")"}")
+    if [[ "${#completions[@]}" -gt 1 ]]; then
+        __kobito_complete "${completions[@]:0:-1}"
+    fi
+}
+
+__kobito_cursor_index_in_current_word() {
+    if [[ -z "${QIPREFIX}${IPREFIX}${PREFIX}" ]]; then
+        printf 0
+    else
+        printf %s "${#${(z)LBUFFER}[-1]}"
+    fi
+}
+
+_kobito() {
+    emulate -RL zsh -G
+    setopt extendedglob nullglob numericglobsort
+    unsetopt aliases banghist
+
+    local -xr SAP_SHELL=zsh
+    local -x SAP_SHELL_VERSION
+    SAP_SHELL_VERSION="$(builtin emulate zsh -c 'printf %s "${ZSH_VERSION}"')"
+    local -r SAP_SHELL_VERSION
+
+    local context state state_descr line
+    local -A opt_args
+
+    local -r command_name="${words[1]}"
+    local -ar command_line=("${words[@]}")
+    local -ir current_word_index="$((CURRENT - 1))"
+
+    local -i ret=1
+    local -ar arg_specs=(
+        '(-h --help)'{-h,--help}'[Show help information.]'
+        '(-): :->command'
+        '(-)*:: :->arg'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+    case "${state}" in
+    command)
+        local -ar subcommands=(
+            'run:Open Claude Code in the worktree of a branch. Creates the branch if needed.'
+            'exec:Run a command, such as tests, in a container for a branch.'
+            'diff:Show the changes on a branch.'
+            'path:Print the worktree path of a branch.'
+            'delete:Remove a branch, its worktree, containers and volumes.'
+            'init:Create the config for the current repository.'
+            'status:Show the branches, changes and containers of this repository, or of all with --all.'
+            'services:Start or stop the services, such as databases, without a worktree.'
+            'prune:Remove directories left behind in .claude/worktrees.'
+            'help:Show subcommand help information.'
+        )
+        _describe -V subcommand subcommands && ret=0
+        ;;
+    arg)
+        case "${words[1]}" in
+        run|exec|diff|path|delete|init|status|services|prune|help)
+            "_kobito_${words[1]}" && ret=0
+            ;;
+        esac
+        ;;
+    esac
+
+    return "${ret}"
+}
+
+_kobito_run() {
+    local -i ret=1
+    local -ar arg_specs=(
+        ':branch:{__kobito_custom_complete ---completion run -- positional@0 "${current_word_index}" "$(__kobito_cursor_index_in_current_word)"}'
+        '--base[Branch on origin to start a new branch from. For an adopted branch, it is only recorded and not fetched. Defaults to base_branch in the repository config.]:base:'
+        '--rebuild[Rebuild the images even if their inputs are unchanged.]'
+        '*:claude-arguments:'
+        '--repo[Repository to use instead of the current directory, by the name `kobito status --all` shows.]:repo:'
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_kobito_exec() {
+    local -i ret=1
+    local -ar arg_specs=(
+        ':branch:{__kobito_custom_complete ---completion exec -- positional@0 "${current_word_index}" "$(__kobito_cursor_index_in_current_word)"}'
+        '*:command:'
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_kobito_diff() {
+    local -i ret=1
+    local -ar arg_specs=(
+        ':branch:{__kobito_custom_complete ---completion diff -- positional@0 "${current_word_index}" "$(__kobito_cursor_index_in_current_word)"}'
+        '--stat[Show only the changed files and line counts.]'
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_kobito_path() {
+    local -i ret=1
+    local -ar arg_specs=(
+        ':branch:{__kobito_custom_complete ---completion path -- positional@0 "${current_word_index}" "$(__kobito_cursor_index_in_current_word)"}'
+        '--repo[Repository to use instead of the current directory, by the name `kobito status --all` shows.]:repo:'
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_kobito_delete() {
+    local -i ret=1
+    local -ar arg_specs=(
+        ':branch:{__kobito_custom_complete ---completion delete -- positional@0 "${current_word_index}" "$(__kobito_cursor_index_in_current_word)"}'
+        '--force[Delete without asking, even if the branch is neither pushed nor merged, or its containers are running. Uncommitted changes are discarded.]'
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_kobito_init() {
+    local -i ret=1
+    local -ar arg_specs=(
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_kobito_status() {
+    local -i ret=1
+    local -ar arg_specs=(
+        '--all[Show all configured repositories. Needs a terminal.]'
+        '--json[Print the result as JSON.]'
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_kobito_services() {
+    local -i ret=1
+    local -ar arg_specs=(
+        '(-h --help)'{-h,--help}'[Show help information.]'
+        '(-): :->command'
+        '(-)*:: :->arg'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+    case "${state}" in
+    command)
+        local -ar subcommands=(
+            'up:Start the services for the main repository and publish their ports.'
+            'down:Stop the services for the main repository.'
+        )
+        _describe -V subcommand subcommands && ret=0
+        ;;
+    arg)
+        case "${words[1]}" in
+        up|down)
+            "_kobito_services_${words[1]}" && ret=0
+            ;;
+        esac
+        ;;
+    esac
+
+    return "${ret}"
+}
+
+_kobito_services_up() {
+    local -i ret=1
+    local -ar arg_specs=(
+        '--repo[Repository to use instead of the current directory, by the name `kobito status --all` shows.]:repo:'
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_kobito_services_down() {
+    local -i ret=1
+    local -ar arg_specs=(
+        '--repo[Repository to use instead of the current directory, by the name `kobito status --all` shows.]:repo:'
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_kobito_prune() {
+    local -i ret=1
+    local -ar arg_specs=(
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_kobito_help() {
+    local -i ret=1
+    local -ar arg_specs=(
+        '*:subcommands:'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+if [[ "${funcstack[1]}" = _kobito ]]; then
+    _kobito "${@}"
+else
+    compdef _kobito kobito
+fi
