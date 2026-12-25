@@ -4,5 +4,7 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 export PATH="/Users/toru/.local/bin:$PATH"
 # <<< Codex installer <<<
 
-# Added by swiftly
-. '/Users/toru/.swiftly/env.sh'
+# swiftly
+if [[ -f "$HOME/.swiftly/env.sh" ]]; then
+    source "$HOME/.swiftly/env.sh"
+fi
